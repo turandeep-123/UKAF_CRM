@@ -4,6 +4,7 @@ import { OwnerBadge } from "@/components/Badges";
 import { requireStaff } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { getLookups } from "@/lib/lookups";
+import { LOAN_PRODUCTS, productLabel } from "@/lib/loan";
 import { DEAL_CARD_SELECT, borrowerName, type DealCard } from "@/lib/deals";
 import { DEAL_STAGES, date, gbp, stageLabel } from "@/lib/constants";
 
@@ -33,12 +34,11 @@ export default async function DealsPage({ searchParams }: { searchParams: Search
   const view = one(params, "view") === "table" ? "table" : "board";
 
   const supabase = await createClient();
-  const select = product ? DEAL_CARD_SELECT.replace("product_config(", "product_config!inner(product_id, ") : DEAL_CARD_SELECT;
-  let query = supabase.from("deal").select(select).order("created_at", { ascending: false });
+  let query = supabase.from("deal").select(DEAL_CARD_SELECT).order("created_at", { ascending: false });
   if (owner === "bdm" || owner === "credit") query = query.eq("owner", owner);
   if (mine) query = query.or(`bdm_id.eq.${staff.id},credit_approver_id.eq.${staff.id}`);
   if (!showWithdrawn) query = query.eq("is_withdrawn", false);
-  if (product) query = query.eq("product_config.product_id", product);
+  if (product === "bridging" || product === "commercial_mortgage") query = query.eq("loan_product", product);
   if (introducer) query = query.eq("introducer_id", introducer);
   if (company) query = query.eq("borrower_company_id", company);
   if (group) query = query.eq("borrower_group_id", group);
@@ -98,9 +98,9 @@ export default async function DealsPage({ searchParams }: { searchParams: Search
             ))}
           <select name="product" defaultValue={product ?? ""} style={{ width: "auto" }}>
             <option value="">All products</option>
-            {lookups.products.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
+            {LOAN_PRODUCTS.map((p) => (
+              <option key={p.value} value={p.value}>
+                {p.label}
               </option>
             ))}
           </select>
@@ -137,7 +137,7 @@ export default async function DealsPage({ searchParams }: { searchParams: Search
                   <Link key={d.id} href={`/deals/${d.id}`} className={`card${d.is_withdrawn ? " withdrawn" : ""}`}>
                     <div className="ref">
                       {d.reference}
-                      {d.product_config?.product?.name ? ` · ${d.product_config.product.name}` : ""}
+                      {d.loan_product ? ` · ${productLabel(d.loan_product)}` : ""}
                     </div>
                     <div className="who">{borrowerName(d)}</div>
                     <div className="row">
@@ -183,8 +183,7 @@ export default async function DealsPage({ searchParams }: { searchParams: Search
                   </td>
                   <td>{gbp(d.day_one_advance)}</td>
                   <td>
-                    {d.product_config?.product?.name ?? "–"}
-                    {d.product_config ? ` v${d.product_config.version}` : ""}
+                    {d.loan_product ? productLabel(d.loan_product) : "–"}
                   </td>
                   <td>{d.introducer?.firm ?? "Direct"}</td>
                   <td>{d.bdm?.name ?? "–"}</td>
