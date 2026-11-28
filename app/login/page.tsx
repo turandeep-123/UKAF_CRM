@@ -1,4 +1,5 @@
 import { Flash, type SearchParams } from "@/components/Flash";
+import { BRAND_NAME, LOGO_URL } from "@/lib/brand";
 import { sendMagicLink, signIn } from "./actions";
 
 export default async function LoginPage({ searchParams }: { searchParams: SearchParams }) {
@@ -6,8 +7,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
   return (
     <div className="auth-wrap">
       <div className="auth-card">
-        <h1>UKAF CRM</h1>
-        <p className="muted">Sign in with the email your admin invited.</p>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="logo" src={LOGO_URL} alt={BRAND_NAME} width={400} height={40} />
+        <h1>CRM sign in</h1>
+        <p className="muted">Use the email your admin invited.</p>
         <Flash params={params} />
         <form className="stack">
           <label className="f">
