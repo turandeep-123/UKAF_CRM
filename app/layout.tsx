@@ -4,7 +4,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "UKAF CRM",
-  description: "Deals, introducers and products for UK Agricultural Finance",
+  description: "Deals and introducers for UK Agricultural Finance",
   icons: { icon: ICON_URL },
 };
 

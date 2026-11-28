@@ -6,8 +6,10 @@ import { PropertyTypeSelects } from "@/components/PropertyTypeSelects";
 import { Select } from "@/components/Select";
 import { requireStaff } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { currentConfigs, getLookups } from "@/lib/lookups";
-import { APPROVAL_STATUSES, DEAL_STAGES, INTEREST_TYPES, OWNER_LABEL, date, gbp, label, nextStage, pct, stageLabel } from "@/lib/constants";
+import { getLookups } from "@/lib/lookups";
+import { LoanTerms } from "@/components/LoanTerms";
+import { loanInputFromDeal, productLabel } from "@/lib/loan";
+import { APPROVAL_STATUSES, DEAL_STAGES, OWNER_LABEL, date, gbp, label, nextStage, pct, stageLabel } from "@/lib/constants";
 import {
   addActivity,
   addAdvance,
@@ -46,8 +48,7 @@ const DEAL_SELECT = `*,
   bdm:staff!deal_bdm_id_fkey(id, name),
   credit_approver:staff!deal_credit_approver_id_fkey(name),
   borrower_solicitor:legal_firm!deal_borrower_solicitor_id_fkey(firm),
-  lender_solicitor:legal_firm!deal_lender_solicitor_id_fkey(firm),
-  product_config(id, version, effective_from, max_ltv_pct, max_ltgdv_pct, allowed_interest_types, default_fees, product(name))`;
+  lender_solicitor:legal_firm!deal_lender_solicitor_id_fkey(firm)`;
 
 // Supabase returns loosely typed rows without generated types.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -73,15 +74,9 @@ export default async function DealPage({
   ]);
   if (!deal) notFound();
   const d = deal as Row;
-  const cfg = d.product_config as Row;
   const next = nextStage(d.deal_stage);
   const stageIndex = DEAL_STAGES.findIndex((s) => s.value === d.deal_stage);
   const borrower = d.company?.name ?? d.borrower_group?.group_name ?? "No borrower";
-
-  const ltvBreach =
-    cfg?.max_ltv_pct && live?.live_day_one_ltv && Number(live.live_day_one_ltv) > Number(cfg.max_ltv_pct);
-  const ltgdvBreach =
-    cfg?.max_ltgdv_pct && live?.live_ltgdv && Number(live.live_ltgdv) > Number(cfg.max_ltgdv_pct);
 
   return (
     <>
@@ -95,8 +90,8 @@ export default async function DealPage({
             <strong>{stageLabel(d.deal_stage)}</strong>
             <OwnerBadge owner={d.owner} withdrawn={d.is_withdrawn} />
             <span className="muted">
-              {gbp(d.day_one_advance)} day one · {cfg?.product?.name ?? "No product"}
-              {cfg ? ` v${cfg.version}` : ""} · {d.introducer?.firm ?? "Direct"} · BDM {d.bdm?.name ?? "–"}
+              {productLabel(d.loan_product)} · {gbp(d.loan_amount)} {d.loan_product === "bridging" ? "gross" : "loan"} ·{" "}
+              {gbp(d.day_one_advance)} day one · {d.introducer?.firm ?? "Direct"} · BDM {d.bdm?.name ?? "–"}
             </span>
           </div>
         </div>
@@ -126,14 +121,6 @@ export default async function DealPage({
           Withdrawn {date(d.withdrawn_at)} at {stageLabel(d.deal_stage)}: {d.withdrawn_reason}
         </div>
       )}
-      {(ltvBreach || ltgdvBreach) && (
-        <div className="flash error">
-          Over the product limit:{" "}
-          {ltvBreach ? `live LTV ${pct(live?.live_day_one_ltv)} vs max ${pct(cfg.max_ltv_pct)}. ` : ""}
-          {ltgdvBreach ? `live LTGDV ${pct(live?.live_ltgdv)} vs max ${pct(cfg.max_ltgdv_pct)}.` : ""}
-        </div>
-      )}
-
       <div className="stagebar">
         {DEAL_STAGES.map((s, i) => (
           <div key={s.value} className={i < stageIndex ? "done" : i === stageIndex ? "current" : ""}>
@@ -150,7 +137,7 @@ export default async function DealPage({
         ))}
       </nav>
 
-      {tab === "terms" && <TermsTab d={d} live={live} lookups={lookups} />}
+      {tab === "terms" && <TermsTab d={d} live={live} />}
       {tab === "security" && <SecurityTab d={d} live={live} lookups={lookups} />}
       {tab === "advances" && <AdvancesTab d={d} canApprove={["credit", "admin"].includes(staff.role)} />}
       {tab === "approvals" && <ApprovalsTab d={d} role={staff.role} />}
@@ -183,56 +170,15 @@ export default async function DealPage({
 
 type Lookups = Awaited<ReturnType<typeof getLookups>>;
 
-function TermsTab({ d, live, lookups }: { d: Row; live: Row; lookups: Lookups }) {
-  const configs = currentConfigs(lookups.products);
-  const current = d.product_config as Row;
-  // Keep the deal's own (possibly older) version selectable.
-  const options =
-    current && !configs.some((c) => c.id === current.id)
-      ? [{ ...current, product_name: current.product?.name ?? "Product" }, ...configs]
-      : configs;
+function TermsTab({ d, live }: { d: Row; live: Row }) {
   const frozen = d.credit_approval_status === "approved";
   return (
-    <div className="grid2">
+    <div>
       <div className="panel">
-        <h2>Terms</h2>
+        <h2>Product and terms</h2>
         <form action={updateTerms.bind(null, d.id)} className="stack">
+          <LoanTerms initial={loanInputFromDeal(d)} />
           <div className="fields">
-            <label className="f">
-              Product version
-              <select name="product_config_id" defaultValue={current?.id ?? ""}>
-                <option value="">– Not chosen yet</option>
-                {options.map((c: Row) => (
-                  <option key={c.id} value={c.id}>
-                    {c.product_name} v{c.version}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="f">
-              Interest type
-              <Select name="interest_type" options={INTEREST_TYPES} value={d.interest_type} />
-            </label>
-            <label className="f">
-              Day-one advance (£)
-              <input name="day_one_advance" defaultValue={d.day_one_advance ?? ""} inputMode="decimal" />
-            </label>
-            <label className="f">
-              Capitalised fees (£)
-              <input name="capitalised_fees" defaultValue={d.capitalised_fees ?? ""} inputMode="decimal" />
-            </label>
-            <label className="f">
-              Broker fee (£)
-              <input name="broker_fee" defaultValue={d.broker_fee ?? ""} inputMode="decimal" />
-            </label>
-            <label className="f">
-              Retained periods
-              <input name="retained_periods" defaultValue={d.retained_periods ?? ""} inputMode="numeric" />
-            </label>
-            <label className="f">
-              Rolled periods
-              <input name="rolled_periods" defaultValue={d.rolled_periods ?? ""} inputMode="numeric" />
-            </label>
             <label className="f">
               Submission date
               <input name="submission_date" type="date" defaultValue={d.submission_date ?? ""} />
@@ -254,10 +200,6 @@ function TermsTab({ d, live, lookups }: { d: Row; live: Row; lookups: Lookups })
           <dd>{pct(live?.live_day_one_ltv)}</dd>
           <dt>Live LTGDV</dt>
           <dd>{pct(live?.live_ltgdv)}</dd>
-          <dt>Product max LTV / LTGDV</dt>
-          <dd>
-            {pct(current?.max_ltv_pct)} / {pct(current?.max_ltgdv_pct)}
-          </dd>
           <dt>Day-one LTV at approval</dt>
           <dd>{frozen ? pct(d.day_one_ltv) : <span className="muted">Set when Credit approves</span>}</dd>
           <dt>LTGDV at approval</dt>
@@ -270,8 +212,8 @@ function TermsTab({ d, live, lookups }: { d: Row; live: Row; lookups: Lookups })
           <dd>{gbp(live?.total_scheduled_advances)}</dd>
         </dl>
         <p className="small muted">
-          Live LTV uses the latest valuation that counts on each property. LTGDV = (day-one advance + scheduled advances)
-          ÷ total GDV.
+          Live LTV uses the latest valuation that counts on each property. Day-one LTV = day-one loan ÷ total MV1 of the
+          initial security. LTGDV = gross loan (or loan amount) ÷ total GDV.
         </p>
       </div>
     </div>

@@ -1,8 +1,8 @@
 import { Flash, type SearchParams } from "@/components/Flash";
 import { Select } from "@/components/Select";
 import { requireStaff } from "@/lib/auth";
-import { currentConfigs, getLookups } from "@/lib/lookups";
-import { INTEREST_TYPES, label, pct } from "@/lib/constants";
+import { getLookups } from "@/lib/lookups";
+import { LoanTerms } from "@/components/LoanTerms";
 import { PropertyTypeSelects } from "@/components/PropertyTypeSelects";
 import { createDeal } from "../actions";
 
@@ -10,7 +10,6 @@ export default async function NewDealPage({ searchParams }: { searchParams: Sear
   const params = await searchParams;
   const staff = await requireStaff();
   const lookups = await getLookups();
-  const configs = currentConfigs(lookups.products);
   const introducer = typeof params.introducer === "string" ? params.introducer : undefined;
 
   return (
@@ -85,43 +84,8 @@ export default async function NewDealPage({ searchParams }: { searchParams: Sear
 
         <div className="panel">
           <h2>3. Product and terms</h2>
-          <div className="fields">
-            <label className="f">
-              Product
-              <select name="product_config_id" defaultValue="">
-                <option value="">– Not chosen yet</option>
-                {configs.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.product_name} v{c.version} (max LTV {pct(c.max_ltv_pct)}
-                    {c.allowed_interest_types?.length ? `; ${c.allowed_interest_types.map(label).join(", ")}` : ""})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="f">
-              Interest type
-              <Select name="interest_type" options={INTEREST_TYPES} />
-            </label>
-            <label className="f">
-              Day-one advance (£)
-              <input name="day_one_advance" inputMode="decimal" />
-            </label>
-            <label className="f">
-              Capitalised fees (£)
-              <input name="capitalised_fees" inputMode="decimal" />
-            </label>
-            <label className="f">
-              Broker fee (£)
-              <input name="broker_fee" inputMode="decimal" />
-            </label>
-            <label className="f">
-              Retained periods (months)
-              <input name="retained_periods" inputMode="numeric" />
-            </label>
-            <label className="f">
-              Rolled periods (months)
-              <input name="rolled_periods" inputMode="numeric" />
-            </label>
+          <LoanTerms />
+          <div className="fields" style={{ marginTop: 14 }}>
             <label className="f">
               Submission date
               <input name="submission_date" type="date" defaultValue={new Date().toISOString().slice(0, 10)} />

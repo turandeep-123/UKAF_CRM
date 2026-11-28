@@ -16,8 +16,6 @@ export default async function CrmLayout({ children }: { children: React.ReactNod
         <Link href="/deals/new" className="new-deal">
           + New deal
         </Link>
-        <div className="section">Set-up</div>
-        <NavLink href="/products">Product Configuration</NavLink>
         <div className="section">Pipeline</div>
         <NavLink href="/introducers">Introducers</NavLink>
         <NavLink href="/deals">Deals</NavLink>

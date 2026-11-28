@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireStaff } from "@/lib/auth";
 import { fail, int, num, str } from "@/lib/forms";
+import { loanColumns, loanInputFromForm } from "@/lib/loan";
 import { DEAL_STAGES, nextStage, stageLabel } from "@/lib/constants";
 
 const dealPath = (id: string, tab?: string) => `/deals/${id}${tab ? `?tab=${tab}` : ""}`;
@@ -60,20 +61,8 @@ export async function createDeal(fd: FormData) {
     introducer_id = data.id;
   }
 
-  // Product version and interest type must fit together.
-  const product_config_id = str(fd, "product_config_id");
-  const interest_type = str(fd, "interest_type");
-  if (product_config_id && interest_type) {
-    const { data: cfg } = await supabase
-      .from("product_config")
-      .select("allowed_interest_types")
-      .eq("id", product_config_id)
-      .single();
-    const allowed = (cfg?.allowed_interest_types ?? []) as string[];
-    if (allowed.length && !allowed.includes(interest_type)) {
-      fail(NEW, "That interest type isn't allowed on this product version.");
-    }
-  }
+  // Product and terms: inputs plus the calculated figures.
+  const terms = loanColumns(loanInputFromForm(fd));
 
   const { data: deal, error } = await supabase
     .from("deal")
@@ -81,14 +70,8 @@ export async function createDeal(fd: FormData) {
       borrower_company_id,
       borrower_group_id,
       introducer_id,
-      product_config_id,
-      interest_type,
+      ...terms,
       bdm_id: str(fd, "bdm_id") ?? staff.id,
-      day_one_advance: num(fd, "day_one_advance"),
-      capitalised_fees: num(fd, "capitalised_fees"),
-      broker_fee: num(fd, "broker_fee"),
-      retained_periods: int(fd, "retained_periods"),
-      rolled_periods: int(fd, "rolled_periods"),
       submission_date: str(fd, "submission_date"),
       notes: str(fd, "notes"),
     })
@@ -182,29 +165,11 @@ export async function reinstateDeal(id: string) {
 export async function updateTerms(id: string, fd: FormData) {
   await requireStaff();
   const supabase = await createClient();
-  const product_config_id = str(fd, "product_config_id");
-  const interest_type = str(fd, "interest_type");
-  if (product_config_id && interest_type) {
-    const { data: cfg } = await supabase
-      .from("product_config")
-      .select("allowed_interest_types")
-      .eq("id", product_config_id)
-      .single();
-    const allowed = (cfg?.allowed_interest_types ?? []) as string[];
-    if (allowed.length && !allowed.includes(interest_type)) {
-      fail(dealPath(id, "terms"), "That interest type isn't allowed on this product version.");
-    }
-  }
+  const terms = loanColumns(loanInputFromForm(fd));
   const { error } = await supabase
     .from("deal")
     .update({
-      product_config_id,
-      interest_type,
-      day_one_advance: num(fd, "day_one_advance"),
-      capitalised_fees: num(fd, "capitalised_fees"),
-      broker_fee: num(fd, "broker_fee"),
-      retained_periods: int(fd, "retained_periods"),
-      rolled_periods: int(fd, "rolled_periods"),
+      ...terms,
       submission_date: str(fd, "submission_date"),
       notes: str(fd, "notes"),
     })
