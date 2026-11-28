@@ -1,13 +1,18 @@
 import Link from "next/link";
 import { NavLink } from "@/components/NavLink";
 import { requireStaff } from "@/lib/auth";
+import { BRAND_NAME, LOGO_URL } from "@/lib/brand";
 
 export default async function CrmLayout({ children }: { children: React.ReactNode }) {
   const staff = await requireStaff();
   return (
     <div className="shell">
       <aside className="sidebar">
-        <div className="brand">UKAF CRM</div>
+        <Link href="/deals" className="brand">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={LOGO_URL} alt={BRAND_NAME} width={400} height={40} />
+          <div className="sub">CRM</div>
+        </Link>
         <Link href="/deals/new" className="new-deal">
           + New deal
         </Link>

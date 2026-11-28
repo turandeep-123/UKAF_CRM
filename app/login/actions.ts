@@ -10,7 +10,14 @@ export async function signIn(fd: FormData) {
   if (!email || !password) fail("/login", "Enter your email and password.");
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) fail("/login", "That email and password did not match.");
+  if (error) {
+    const msg = /confirm/i.test(error.message)
+      ? "This login hasn't been confirmed yet. In Supabase, open Authentication > Users and confirm it."
+      : /invalid/i.test(error.message)
+        ? "That email and password did not match."
+        : `Sign-in failed: ${error.message}`;
+    fail("/login", msg);
+  }
   redirect("/deals");
 }
 

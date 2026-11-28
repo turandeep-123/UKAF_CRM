@@ -22,7 +22,7 @@ export const getStaff = cache(async (): Promise<Staff | null> => {
 
 export async function requireStaff(): Promise<Staff> {
   const staff = await getStaff();
-  if (!staff) redirect("/login?error=" + encodeURIComponent("Your login is not set up as a staff member yet."));
+  if (!staff) redirect("/login?error=" + encodeURIComponent("You're signed in, but this email has no active staff record yet. An admin needs to add it (or run supabase/first_admin.sql for the first admin)."));
   return staff;
 }
 

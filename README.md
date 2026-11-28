@@ -35,7 +35,7 @@ You only need to do this once. No keys or passwords need to be shared with anyon
 ### 1. Create the database
 
 1. Open your Supabase project, then **SQL Editor > New query**.
-2. Paste in the whole of `supabase/migrations/20261128000001_init.sql` and click **Run**.
+2. Paste in the whole of `supabase/migrations/20261128000001_init.sql` and click **Run**. Then do the same with `supabase/migrations/20261128000002_grants.sql`.
 3. Do the same with `supabase/seed.sql` (starter property types).
 4. Open `supabase/first_admin.sql`, put your own name and email in it, and run it.
 
